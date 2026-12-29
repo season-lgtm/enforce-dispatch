@@ -142,6 +142,15 @@ details.matrix summary{font-size:14px;color:#3730a3;cursor:pointer;font-weight:6
 .mtbl th{color:#64748b;font-weight:600}.mtbl td.m{text-align:left;font-weight:600;cursor:pointer;color:#4f46e5}
 .cell{display:inline-block;min-width:24px;padding:2px 6px;border-radius:6px}
 .heat0{color:#dbe3ef}.heat1{background:#dbeafe}.heat2{background:#93c5fd}.heat3{background:#3b82f6;color:#fff}.heat4{background:#4f46e5;color:#fff}
+.vtl{cursor:pointer;border-radius:3px;padding:0 3px}.vtl:hover{background:#eef2ff;text-decoration:underline}
+.vtd{font-size:11px;padding:1px 3px;border:1px solid #d7dce5;border-radius:4px;margin:1px 0}
+.vtledit{cursor:pointer;color:#4f46e5;font-size:11px;border-bottom:1px dashed #4f46e5;display:inline-block;margin-top:4px}
+.prow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:5px}
+.pin{flex:0 1 190px;font-size:12px;padding:3px 7px;border:1px solid #d7dce5;border-radius:5px}
+.psel{font-size:11px;padding:3px 5px;border:1px solid #d7dce5;border-radius:5px;background:#fff}
+.pdt{font-size:11px;padding:2px 5px;border:1px solid #d7dce5;border-radius:5px}
+.psm{font-size:11px;color:#64748b}
+.pdel{cursor:pointer;color:#dc2626;font-weight:700;font-size:13px;padding:0 3px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head><body>
@@ -337,6 +346,15 @@ function setRef(id,val){var b=itemById(id);if(!b)return;var k=ckey(b);edits[k]=O
 function setNote(id,val){var b=itemById(id);if(!b)return;var k=ckey(b);edits[k]=Object.assign({},edits[k],{notes:(val||'').trim()});saveEdits();}
 function setParts(id,val){var b=itemById(id);if(!b)return;var k=ckey(b);edits[k]=Object.assign({},edits[k],{parts:(val||'').trim()});saveEdits();}
 function setField(id,field,val){var b=itemById(id);if(!b)return;var k=ckey(b);var o={};o[field]=(val||'').trim();edits[k]=Object.assign({},edits[k],o);saveEdits();}
+function toggleVisitDone(id,i){var st=store[id];if(!st||!Array.isArray(st.visits)||!st.visits[i])return;st.visits[i].done=!st.visits[i].done;if(st.visits[i].done)st.visits[i].doneAt=Date.now();else delete st.visits[i].doneAt;save();render();}
+function editVisitDate(id,i,val){var st=store[id];if(!st||!Array.isArray(st.visits)||!st.visits[i])return;st.visits[i].d=val;save();render();}
+function toggleCat(id,ev){if(ev)ev.stopPropagation();var b=itemById(id);if(!b)return;var cur=((eget(b).cat||'').split(' ')[0]);var nx=cur==='Commercial'?'Residential':'Commercial';setField(id,'cat',nx);render();}
+function setWarr(id,field,val){var b=itemById(id);if(!b)return;var k=ckey(b);var e=Object.assign({},edits[k]);e[field]=val;var st=e.warrStart,mo=parseInt(e.warrMonths||'0',10);if(st&&mo){var d=new Date(st);d.setMonth(d.getMonth()+mo);e.warrantyExp=iso(d);}edits[k]=e;saveEdits();render();}
+function _recalcParts(e){if(Array.isArray(e.partsArr))e.partsArr.forEach(function(p){if(p.start&&p.warr){var d=new Date(p.start);d.setMonth(d.getMonth()+parseInt(p.warr,10));p.exp=iso(d);}else{p.exp='';}});}
+function addPart(id){var b=itemById(id);if(!b)return;var k=ckey(b);var e=Object.assign({},edits[k]);var arr=(e.partsArr||[]).slice();arr.push({name:'',warr:'12',start:'',exp:''});e.partsArr=arr;edits[k]=e;saveEdits();render();}
+function setPartField(id,i,field,val){var b=itemById(id);if(!b)return;var k=ckey(b);var e=Object.assign({},edits[k]);var arr=(e.partsArr||[]).slice();if(!arr[i])return;arr[i]=Object.assign({},arr[i]);arr[i][field]=val;e.partsArr=arr;_recalcParts(e);edits[k]=e;saveEdits();if(field!=='name')render();}
+function delPart(id,i){var b=itemById(id);if(!b)return;var k=ckey(b);var e=Object.assign({},edits[k]);var arr=(e.partsArr||[]).slice();arr.splice(i,1);e.partsArr=arr;edits[k]=e;saveEdits();render();}
+function renewContract(id,ev){if(ev)ev.stopPropagation();var b=itemById(id);if(!b)return;var v=eget(b);var oldEnd=v.expiry||'';var start=prompt('🔄 续约 Renew contract\n\n新合同开始日期 (YYYY-MM-DD):',oldEnd||iso(today()));if(!start)return;var yrs=prompt('合同年限 Contract term (年/years):','1');if(yrs===null)return;yrs=parseInt(yrs,10)||1;var d=new Date(start);d.setFullYear(d.getFullYear()+yrs);var end=iso(d);var k=ckey(b);edits[k]=Object.assign({},edits[k],{start:start,expiry:end});saveEdits();var st=store[id]||(store[id]={});if(Array.isArray(st.visits)&&st.visits.length){st.visitsHistory=(st.visitsHistory||[]).concat(st.visits);}st.visits=[];st.status='sched';delete st.doneAt;save();alert('✅ 已续约 Renewed\n'+start+' → '+end+'\n\n上一周期的访问已存档。请点「🗓 Plan visits」排新一轮保养日期。');render();}
 function teamOpts(cur){return '<option value="">Team…</option>'+TEAMS.map(t=>`<option value="${t}" ${cur===t?'selected':''}>${t}</option>`).join('');}
 let SALES=JSON.parse(localStorage.getItem('amc_sales')||'["Jessica","Alex","Chiew Ling"]')
 let TEAMMEMBERS=JSON.parse(localStorage.getItem('amc_team')||'[]');
@@ -346,7 +364,7 @@ const SCONTACT=JSON.parse(localStorage.getItem('amc_scontact')||'{}');
 function saveSC(){pushUndo('amc_scontact');localStorage.setItem('amc_scontact',JSON.stringify(SCONTACT));cloudPut&&cloudPut('amc_scontact',SCONTACT);}
 const SEMAIL=JSON.parse(localStorage.getItem('amc_semail')||'{}');
 function saveSE(){pushUndo('amc_semail');localStorage.setItem('amc_semail',JSON.stringify(SEMAIL));cloudPut&&cloudPut('amc_semail',SEMAIL);}
-function salesOf(id){return (store[id]&&store[id].sales)||'';}
+function salesOf(id){if(store[id]&&store[id].sales)return store[id].sales;var b=itemById(id);if(b){var v=eget(b);return v.sales||v.salesperson||'';}return '';}
 function setSales(id,val){if(val==='__mgr'){openSalesMgr();render();return;}store[id]=store[id]||{};store[id].sales=val;save();if(curTab==='teams')renderTeams();}
 function openSalesMgr(){renderSalesList();document.getElementById('salesModal').style.display='flex';}
 function openTeamMgr(team){renderTeamList();if(team){var sel=document.getElementById('tm_team');if(sel)sel.value=team;}var h=document.querySelector('#teamModal h3');if(h)h.textContent=team?('Manage '+team+' members (on-site workers)'):'Manage team members';document.getElementById('teamModal').style.display='flex';}
@@ -360,7 +378,7 @@ function addSalesName(){const i=document.getElementById('s_new');const c=documen
 function delSalesRow(i){const n=SALES[i];if(n==null)return;SALES.splice(i,1);saveSales();delete SCONTACT[n];saveSC();delete SEMAIL[n];saveSE();Object.keys(store).forEach(id=>{if(store[id]&&store[id].sales===n)store[id].sales='';});save();renderSalesList();render();}
 function setSCRow(i,v){const n=SALES[i];if(n!=null){SCONTACT[n]=v.trim();saveSC();}}
 function setSERow(i,v){const n=SALES[i];if(n!=null){SEMAIL[n]=v.trim();saveSE();}}
-function salesOpts(cur){return '<option value="">Sales…</option>'+SALES.map(n=>`<option value="${esc(n)}" ${cur===n?'selected':''}>${esc(n)}</option>`).join('')+'<option value="__mgr">⚙ Manage names…</option>';}
+function salesOpts(cur){var ex=(cur&&SALES.indexOf(cur)<0)?`<option value="${esc(cur)}" selected>${esc(cur)}</option>`:'';return '<option value="">Sales…</option>'+ex+SALES.map(n=>`<option value="${esc(n)}" ${cur===n?'selected':''}>${esc(n)}</option>`).join('')+'<option value="__mgr">⚙ Manage names…</option>';}
 const zones=['East','West','Central','North','North-East','Unzoned'];
 const open={};let curTab='maint';let curMonth=null;let curYear=null;let showPast=false;
 const MS=86400000;
@@ -373,7 +391,7 @@ function zoneKey(z){return z&&z!=='Unzoned'?z.replace('-',''):'none'}
 function zoneOf(v){return v.zone||'Unzoned'}
 function fmtMonth(m){const M=['January','February','March','April','May','June','July','August','September','October','November','December'];const p=m.split('-');return M[+p[1]-1]+' '+p[0];}
 // maintenance items = RAW.visits + custom; each has .id .date .month .client etc
-function maintItems(){return RAW.visits.concat(custom)}
+function maintItems(){var all=RAW.visits.concat(custom);var seen={},out=[];all.forEach(function(it){if(!it.ref){out.push(it);return;}var key=(it.ref||'')+'|'+(it.loc||'')+'|'+(it.equip||'');if(seen[key]!==undefined){var pi=seen[key],prev=out[pi];function hd(x){var st=store[x.id];return st&&(st.visits&&st.visits.length||st.status||st.sales||st.plan||st.doneAt);}if(hd(it)&&!hd(prev))out[pi]=it;return;}seen[key]=out.length;out.push(it);});return out;}
 function stOf(id){return (store[id]&&store[id].status)||'sched'}
 function openM(id){var st=stOf(id);return st!=='done_m'&&st!=='cancel';}
 function visitsOf(it){var s=store[it.id];return (s&&Array.isArray(s.visits))?s.visits:[];}
@@ -556,7 +574,8 @@ function productType(v){const e=((v.equip||'')+' '+(v.cat||'')).toLowerCase();
   if(/window/.test(e))return 'Auto Window';
   if(/cctv|camera|alarm|intercom|access control|security/.test(e))return 'Security / CCTV';
   return 'Other';}
-function warrantyAlert(v){if(!v.warrantyExp)return '';var d=pd(v.warrantyExp);if(!d)return '';var days=Math.round((d-today())/MS);if(days<0)return ' <span style="color:#dc2626;font-weight:600">⚠ warranty expired</span>';if(days<=90)return ' <span style="color:#dc2626;font-weight:600">🔔 expiring in '+days+'d</span>';return '';}
+function warrantyAlert(v){var ds=[];if(v.warrantyExp)ds.push(v.warrantyExp);if(Array.isArray(v.partsArr))v.partsArr.forEach(function(p){if(p.exp)ds.push(p.exp);});if(!ds.length)return '';ds.sort();var d=pd(ds[0]);if(!d)return '';var days=Math.round((d-today())/MS);if(days<0)return ' <span style="color:#dc2626;font-weight:600">⚠ warranty expired</span>';if(days<=90)return ' <span style="color:#dc2626;font-weight:600">🔔 expiring in '+days+'d</span>';return '';}
+function partReminder(p){if(!p.exp)return '';var d=pd(p.exp);if(!d)return '';var days=Math.round((d-today())/MS);if(days<0)return ' <span style="color:#dc2626">⚠ expired</span>';if(days<=90)return ' <span style="color:#dc2626">🔔 '+days+'d</span>';return '';}
 function amcType(v){var ed=edits[ckey(v)];var ov=(ed&&ed.amc)||v.amc;
   if(ov==='Comprehensive'||ov==='Non-comprehensive'||ov==='Unspecified')return ov;
   var e=(v.equip||'').toLowerCase();
@@ -621,6 +640,7 @@ function openFile(id,i){const f=fileList(id)[i];if(f)window.open(f.data,'_blank'
 function delFile(id,i){const it=itemById(id);if(!it)return;const k=ckey(it);if(files[k]){files[k].splice(i,1);if(!files[k].length)delete files[k];saveFiles();render();}}
 function getRows(){
   const q=document.getElementById('q').value.toLowerCase();
+  if(q){var _pool=maintItems().map(function(it){return {it:it,isR:false};}).concat(RAW.renewals.map(function(it){return {it:it,isR:true};}));return _pool.filter(function(o){return ((o.it.client||'')+'|'+(o.it.loc||'')+'|'+(o.it.ref||'')+'|'+(o.it.equip||'')+'|'+(o.it.contact||'')+'|'+(o.it.postal||'')+'|'+((eget(o.it).notes)||'')).toLowerCase().indexOf(q)>=0;});}
   let arr=curItems();
   if(!isRemTab()&&curMonth&&curMonth!=='ALL')arr=arr.filter(o=>(isRenewTab()?(o.it.expiry||'').slice(0,7):((store[o.it.id]&&store[o.it.id].movedTo)||o.it.month))===curMonth);
   if(flt.cat.size)arr=arr.filter(o=>flt.cat.has(o.it.cat));
@@ -916,7 +936,7 @@ function render(){
     zr.forEach(o=>{const v=eget(o.it);const id=o.it.id;const cs=v.cat.replace(' & CCTV','');const r=o.isR?remR(o.it):remM(o.it);const L=o.isR?{}:liveDone(o.it);
       h+=`<div class="job${(store[id]&&store[id].movedTo)?' moved':''}"><div class="main">
         <div class="row1"><div class="cli">${esc(v.client)||'(no client name)'}</div>
-          <div class="tags">${(store[id]&&store[id].movedTo)?`<span class="badge" style="background:#fef3c7;color:#92400e;cursor:pointer" title="Click to reschedule or put back" onclick="moveItem('${id}',event)">⏱ Moved</span>`:''}${(o.it.flags&&o.it.flags.length)?`<span class="badge rv" title="${esc(o.it.flags.join('; '))}">⚠ Review</span>`:''}${o.it._new?'<span class="badge" style="background:#dcfce7;color:#166534">NEW</span>':''}<span class="badge b-${v.cat.split(' ')[0]}">${cs}</span></div></div>
+          <div class="tags">${(store[id]&&store[id].movedTo)?`<span class="badge" style="background:#fef3c7;color:#92400e;cursor:pointer" title="Click to reschedule or put back" onclick="moveItem('${id}',event)">⏱ Moved</span>`:''}${(o.it.flags&&o.it.flags.length)?`<span class="badge rv" title="${esc(o.it.flags.join('; '))}">⚠ Review</span>`:''}${o.it._new?'<span class="badge" style="background:#dcfce7;color:#166534">NEW</span>':''}<span class="badge b-${v.cat.split(' ')[0]}" style="cursor:pointer" title="Click: switch Commercial / Residential" onclick="toggleCat('${id}',event)">${cs}</span></div></div>
         <div class="loc">📍 ${esc(v.loc)||v.postal||'(no address)'}</div>
         <div class="meta">${statusDropdown(o)}
           ${o.isR?`<span class="contact">Expires: <b>${v.expiry}</b></span>`:(visitsOf(o.it).length?`<span class="contact" title="Multi-visit schedule set">🗓 ${visitsOf(o.it).filter(x=>x.done).length}/${visitsOf(o.it).length} visits${nextVisit(o.it)?` · next ${nextVisit(o.it).d.replace('T',' ')}`:' · all done'}</span>`:`<input type="datetime-local" class="plan" value="${planOf(o.it)}" onchange="setPlan('${id}',this.value)" title="Set visit date/time">`)}
@@ -932,6 +952,7 @@ function render(){
           ${o.isR?'':`<button class="ab" onclick="chooseContract('${id}',event)">📃 AMC contract</button>`}
           ${o.isR?'':`<button class="ab" onclick="moveItem('${id}',event)">⏭ Move month</button>`}
           ${o.isR?'':`<button class="ab" onclick="openVisits('${id}')">🗓 Plan visits</button>`}
+          ${o.isR?'':`<button class="ab" onclick="renewContract('${id}',event)">🔄 Renew</button>`}
           <button class="ab" onclick="attachFile('${id}')">📎 Attach quote/contract</button>
         </div>
         ${fileList(id).length?`<div class="files">`+fileList(id).map((f,fi)=>`<span class="fpill" onclick="openFile('${id}',${fi})">📎 ${esc(f.name)}</span><span class="fx" onclick="delFile('${id}',${fi})" title="remove">✕</span>`).join('')+`</div>`:''}
@@ -940,9 +961,9 @@ function render(){
           <div class="ir"><span class="ik">Frequency</span><span class="iv"><span class="noteval" contenteditable onclick="event.stopPropagation()" onblur="setField('${id}','freq',this.innerText)" data-ph="?">${(store[id]&&store[id].freqManual)||v.freq||''}</span> × / year</span></div>
           ${o.isR?'':`<div class="ir"><span class="ik">Visits</span><span class="iv" style="cursor:pointer;border-bottom:1px dashed #c3ccdb" title="click to edit done / total" onclick="openEdit('${id}')">${L.done} / ${L.total} done · <b>${L.left} left</b></span></div>`}
           ${o.isR?'':(function(){var dd=maintItems().filter(function(x){return x.ref&&x.ref===v.ref&&stOf(x.id)==='done_m'&&store[x.id]&&store[x.id].doneAt;}).map(function(x){return new Date(store[x.id].doneAt).toLocaleDateString('en-SG',{year:'numeric',month:'short',day:'numeric'});});if(!dd.length&&stOf(o.it.id)==='done_m'&&store[o.it.id]&&store[o.it.id].doneAt)dd.push(new Date(store[o.it.id].doneAt).toLocaleDateString('en-SG',{year:'numeric',month:'short',day:'numeric'}));return dd.length?`<div class="ir"><span class="ik">Done on</span><span class="iv" style="color:#16a34a;font-weight:600">${dd.join(' · ')}</span></div>`:'';})()}
-          ${o.isR?'':`<div class="ir"><span class="ik">Visits timeline</span><span class="iv">${visitsOf(o.it).length?visitsOf(o.it).slice().sort((a,b)=>((a.d||'')<(b.d||'')?-1:1)).map(x=>`<span style="color:${x.done?'#16a34a':'#4f46e5'}">${x.done?'✓ done':'📅 planned'} ${x.d?x.d.replace('T',' '):'(no date)'}${x.team?' · '+x.team:''}</span>`).join('<br>'):`<span style="cursor:pointer;color:#4f46e5;border-bottom:1px dashed #4f46e5" onclick="openVisits('${id}')">🗓 Click to schedule — set a date for each visit</span>`}</span></div>`}
+          ${o.isR?'':`<div class="ir"><span class="ik">Visits timeline</span><span class="iv">${visitsOf(o.it).length?(visitsOf(o.it).map((x,oi)=>({x:x,oi:oi})).sort((a,b)=>((a.x.d||'')<(b.x.d||'')?-1:1)).map(p=>`<span class="vtl" style="color:${p.x.done?'#16a34a':'#4f46e5'}" onclick="toggleVisitDone('${id}',${p.oi})" title="click = mark done / undo">${p.x.done?'✓ done':'📅 planned'}</span> <input type="datetime-local" class="vtd" value="${p.x.d||''}" onclick="event.stopPropagation()" onchange="editVisitDate('${id}',${p.oi},this.value)">${p.x.team?' · '+p.x.team:''}`).join('<br>')+`<br><span class="vtledit" onclick="openVisits('${id}')">🗓 add / remove visits</span>`):`<span style="cursor:pointer;color:#4f46e5;border-bottom:1px dashed #4f46e5" onclick="openVisits('${id}')">🗓 Click to schedule — set a date for each visit</span>`}</span></div>`}
           ${teamOf(id)?`<div class="ir"><span class="ik">Team</span><span class="iv"><b>${teamOf(id)}</b></span></div>`:''}${salesOf(id)?`<div class="ir"><span class="ik">Sales</span><span class="iv">${esc(salesOf(id))}</span></div>`:''}<div class="ir"><span class="ik">Remarks</span><span class="iv"><span class="noteval" contenteditable data-ph="click to add remarks / notes…" onclick="event.stopPropagation()" onblur="setNote('${id}',this.innerText)">${esc(v.notes)||''}</span></span></div>
-          ${(store[id]&&store[id].movedTo)?`<div class="ir"><span class="ik">Delayed</span><span class="iv">from ${store[id].origMonth||'?'} → ${store[id].moveDate||store[id].movedTo} · ${esc(store[id].moveReason||'')}</span></div>`:''}<div class="ir"><span class="ik">Equipment</span><span class="iv"><span class="noteval" contenteditable onclick="event.stopPropagation()" onblur="setField('${id}','equip',this.innerText)" data-ph="click to add equipment…">${esc(v.equip)||''}</span></span></div><div class="ir"><span class="ik">Replacement parts</span><span class="iv"><span class="noteval" contenteditable data-ph="click to add parts replaced / needed…" onclick="event.stopPropagation()" onblur="setParts('${id}',this.innerText)">${esc(v.parts)||''}</span></span></div>${v.fault?`<div class="ir"><span class="ik">Fault</span><span class="iv" style="color:#dc2626">${esc(v.fault)}</span></div>`:''}${(v.warranty||v.warrantyExp)?`<div class="ir"><span class="ik">Warranty</span><span class="iv">${esc(v.warranty||'')}${v.warrantyExp?` · until ${v.warrantyExp}`:''}${warrantyAlert(v)}</span></div>`:''}
+          ${(store[id]&&store[id].movedTo)?`<div class="ir"><span class="ik">Delayed</span><span class="iv">from ${store[id].origMonth||'?'} → ${store[id].moveDate||store[id].movedTo} · ${esc(store[id].moveReason||'')}</span></div>`:''}<div class="ir"><span class="ik">Equipment</span><span class="iv"><span class="noteval" contenteditable onclick="event.stopPropagation()" onblur="setField('${id}','equip',this.innerText)" data-ph="click to add equipment…">${esc(v.equip)||''}</span></span></div><div class="ir"><span class="ik">Payment terms</span><span class="iv"><span class="noteval" contenteditable data-ph="click to add payment terms…" onclick="event.stopPropagation()" onblur="setField('${id}','payterms',this.innerText)">${esc(v.payterms)||''}</span></span></div><div class="ir"><span class="ik">Replacement parts</span><span class="iv">${(Array.isArray(v.partsArr)?v.partsArr:[]).map((p,pi)=>`<div class="prow"><input class="pin" placeholder="part name" value="${esc(p.name||'')}" onclick="event.stopPropagation()" onblur="setPartField('${id}',${pi},'name',this.value)"><select class="psel" onclick="event.stopPropagation()" onchange="setPartField('${id}',${pi},'warr',this.value)"><option value="6" ${p.warr==='6'?'selected':''}>6 mo warranty</option><option value="12" ${(p.warr==='12'||!p.warr)?'selected':''}>12 mo warranty</option></select><span class="psm">from</span><input type="date" class="pdt" value="${p.start||''}" onclick="event.stopPropagation()" onchange="setPartField('${id}',${pi},'start',this.value)">${p.exp?`<span class="psm">→ until ${p.exp}${partReminder(p)}</span>`:''}<span class="pdel" onclick="delPart('${id}',${pi})" title="remove">✕</span></div>`).join('')}<span class="vtledit" onclick="addPart('${id}')">＋ add part</span>${v.parts?`<div class="psm" style="margin-top:4px">note: ${esc(v.parts)}</div>`:''}</span></div>${v.fault?`<div class="ir"><span class="ik">Fault</span><span class="iv" style="color:#dc2626">${esc(v.fault)}</span></div>`:''}<div class="ir"><span class="ik">Warranty</span><span class="iv"><span class="noteval" contenteditable data-ph="item under warranty (e.g. CCTV)…" onclick="event.stopPropagation()" onblur="setField('${id}','warranty',this.innerText)">${esc(v.warranty)||''}</span><span class="psm"> · from</span> <input type="date" class="pdt" value="${v.warrStart||''}" onclick="event.stopPropagation()" onchange="setWarr('${id}','warrStart',this.value)"><select class="psel" onclick="event.stopPropagation()" onchange="setWarr('${id}','warrMonths',this.value)"><option value="">months…</option>${[3,6,12,24].map(m=>`<option value="${m}" ${String(v.warrMonths)===String(m)?'selected':''}>${m} mo</option>`).join('')}</select>${v.warrantyExp?`<span class="psm"> → until ${v.warrantyExp}</span>`:''}${warrantyAlert(v)}</span></div>
         </div>
       </div></div>`});
     h+='</div></div>'});
